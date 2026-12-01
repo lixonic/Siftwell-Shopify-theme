@@ -49,6 +49,10 @@
         "parts": {
           "type": "parts",
           "settings": {}
+        },
+        "buy_together": {
+          "type": "buy_together",
+          "settings": {}
         }
       },
       "block_order": [
@@ -61,6 +65,7 @@
         "buy",
         "specifications",
         "parts",
+        "buy_together",
         "description",
         "pickup"
       ]

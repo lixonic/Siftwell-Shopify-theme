@@ -111,6 +111,23 @@
       "review_help": "Match these details to your vehicle or equipment. Vehicle fit has not been checked.",
       "reference": "View manufacturer reference"
     },
+    "buy_together": {
+      "heading": "Buy together",
+      "intro": "Choose useful extras for this version.",
+      "main": "Selected product",
+      "include": "Add this extra",
+      "choose_for": "Choose a version of {{ title }}",
+      "choose": "Choose a version",
+      "choose_extra": "Choose a version for checked extras",
+      "extra_one": "+1 extra selected",
+      "extra_other": "+{{ count }} extras selected",
+      "quantity": "One of each selected item. Discounts, if eligible, appear in the bag.",
+      "add": "Add selected items to bag",
+      "add_short": "Add selected",
+      "total": "Selected items total",
+      "review": "Please check your bag before trying again; some items may have been added.",
+      "no_js": "Open each product to choose a version and add it to your bag."
+    },
     "parts": {
       "heading": "Included parts & extras",
       "for_variant": "For",

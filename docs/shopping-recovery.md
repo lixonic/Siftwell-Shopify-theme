@@ -8,6 +8,8 @@ Open a product template in the theme editor and select **Product → Show mobile
 
 On phones, the bar appears after the original Add to bag button scrolls above the screen. It shows the selected version and price. Add to bag submits the existing product form, including its quantity, customization and selling-plan choices. **Review options** returns to the selection controls. Availability and required fields still apply.
 
+When the product also uses [Buy together](buy-together.md) and the shopper checks one or more extras, the bar reflects the extra count and combined total, changes its button to **Add selected**, and submits the combined setup. If a checked extra still needs a version chosen, tapping the bar prompts for that choice and scrolls to the incomplete selector rather than dropping the extra. Switching the main product's variant resets the selection and returns the bar to the new version's base price.
+
 The bar stays hidden on desktop, without JavaScript and while a dialog is open. Test any app fields and custom purchase controls used by your store.
 
 ## Edit options in the bag

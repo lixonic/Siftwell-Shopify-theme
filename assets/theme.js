@@ -304,7 +304,7 @@
     const update = () => {
       const keyboard = window.visualViewport && window.innerHeight - window.visualViewport.height > 150;
       bar.hidden = !mobile.matches || original.getBoundingClientRect().bottom > 0 || Boolean($('dialog[open]')) || keyboard;
-      const disabled = original.disabled || form.hasAttribute('aria-busy') || root.hasAttribute('aria-busy');
+      const disabled = original.disabled || form.hasAttribute('aria-busy') || root.hasAttribute('aria-busy') || Boolean($('[data-buy-together]', root)?.hasAttribute('aria-busy'));
       if (button.disabled !== disabled) button.disabled = disabled;
       const height = bar.hidden ? 0 : Math.ceil(bar.getBoundingClientRect().height);
       document.body.style.setProperty('--purchase-bar-height', height + 'px');
@@ -594,6 +594,7 @@
       if (editorState) updateCartEditor(fresh, editorState);
       const quantityInput = $('input[name="quantity"]', fresh);
       if (quantity && quantityInput) { const min = Number(quantityInput.min) || 1, max = Number(quantityInput.max) || Infinity, step = Number(quantityInput.step) || 1; quantityInput.value = Math.min(max, min + Math.max(0, Math.floor((Number(quantity) - min) / step)) * step); }
+      $$('[data-buy-together]', fresh).forEach(updateBuyTogether);
       initRecipients(fresh); initPurchaseBar(); renderComparison(); window.Shopify?.PaymentButton?.init?.();
       const selectedPlan = $('select[name="selling_plan"]', fresh)?.value;
       if (selectedPlan) url.searchParams.set('selling_plan', selectedPlan); else url.searchParams.delete('selling_plan');
@@ -618,6 +619,70 @@
       }
     });
   }
+  function updateBuyTogether(root) {
+    const chosen = $$('[data-together-item]', root).filter(row => $('[data-together-check]', row).checked);
+    const options = chosen.map(row => $('[data-together-option]', row));
+    const ready = chosen.length > 0 && options.every(option => option.value);
+    $('[data-together-add]', root).disabled = !ready || root.hasAttribute('aria-busy');
+    const total = Number(root.dataset.mainPrice) + options.reduce((sum, option) => sum + Number(option.selectedOptions[0]?.dataset.price || 0), 0);
+    let formatted = '';
+    try {
+      formatted = new Intl.NumberFormat(document.documentElement.lang || undefined, {style:'currency', currency:root.dataset.currency}).format(total / 100);
+      $('[data-together-total]', root).textContent = `${config.togetherTotal}: ${formatted}`;
+    } catch { $('[data-together-total]', root).textContent = ''; }
+    const productRoot = root.closest('[data-product-root]');
+    const bar = productRoot && $('[data-mobile-purchase-bar]', productRoot);
+    if (bar) {
+      const barButton = $('button[name="add"]', bar), extrasNote = $('[data-mobile-purchase-extras]', bar);
+      const basePrice = $('[data-mobile-purchase-price]', bar), combinedPrice = $('[data-mobile-purchase-total]', bar);
+      if (barButton && !barButton.dataset.defaultLabel) barButton.dataset.defaultLabel = barButton.textContent.trim();
+      if (!chosen.length) {
+        delete bar.dataset.togetherMode;
+        if (extrasNote) { extrasNote.textContent = ''; extrasNote.hidden = true; }
+        if (basePrice) basePrice.hidden = false;
+        if (combinedPrice) { combinedPrice.textContent = ''; combinedPrice.hidden = true; }
+        if (barButton?.dataset.defaultLabel) barButton.textContent = barButton.dataset.defaultLabel;
+      } else if (ready) {
+        bar.dataset.togetherMode = 'ready';
+        const extraLabel = chosen.length === 1 ? (config.togetherExtraOne || '+1 extra selected') : (config.togetherExtraOther || '+[count] extras selected').replace('[count]', String(chosen.length));
+        if (extrasNote) { extrasNote.textContent = extraLabel; extrasNote.hidden = false; }
+        if (basePrice) basePrice.hidden = Boolean(formatted);
+        if (combinedPrice) { combinedPrice.textContent = formatted; combinedPrice.hidden = !formatted; }
+        if (barButton) barButton.textContent = config.togetherAddShort || barButton.dataset.defaultLabel;
+      } else {
+        bar.dataset.togetherMode = 'incomplete';
+        if (extrasNote) { extrasNote.textContent = config.togetherChooseExtra || ''; extrasNote.hidden = !config.togetherChooseExtra; }
+        if (basePrice) basePrice.hidden = false;
+        if (combinedPrice) { combinedPrice.textContent = ''; combinedPrice.hidden = true; }
+        if (barButton) barButton.textContent = config.togetherChoose || barButton.dataset.defaultLabel;
+      }
+    }
+  }
+  function addBuyTogether(root) {
+    if (root.hasAttribute('aria-busy') || root.closest('[data-product-root]')?.hasAttribute('aria-busy')) return;
+    const chosen = $$('[data-together-item]', root).filter(row => $('[data-together-check]', row).checked);
+    const ids = chosen.map(row => $('[data-together-option]', row).value);
+    if (!ids.length || ids.some(id => !id)) return;
+    const items = [root.dataset.mainId, ...ids].map(id => ({id, quantity:1}));
+    const errorNode = $('[data-together-error]', root);
+    errorNode.hidden = true; errorNode.textContent = '';
+    root.setAttribute('aria-busy', 'true');
+    $$('input, select, button', root).forEach(control => { control.disabled = true; });
+    queueCart(async () => {
+      try {
+        const data = await requestJSON(config.cartAdd, {items, sections:cartSections(), sections_url:location.pathname});
+        if (applyCart(data)) { if (config.openCartOnAdd) openDialog('CartDrawer'); announce(config.added, true); }
+      } catch (error) {
+        try { await refreshCart(); } catch { /* Cart state can be reviewed after reconnecting. */ }
+        errorNode.textContent = `${error.message || config.error} ${config.togetherReview}`;
+        errorNode.hidden = false; errorNode.tabIndex = -1; errorNode.scrollIntoView?.({block:'center'}); errorNode.focus({preventScroll:true});
+      } finally {
+        root.removeAttribute('aria-busy');
+        $$('input, select', root).forEach(control => { control.disabled = false; });
+        updateBuyTogether(root);
+      }
+    });
+  }
   function initRecommendations(root = document) {
     const targets = $$('[data-recommendations]', root).filter(node => !node.dataset.loaded);
     if (!targets.length) return;
@@ -632,6 +697,8 @@
   document.addEventListener('click', event => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (cartTransactionBusy && event.target.closest('[data-cart-section]') && !event.target.closest('[data-close-dialog]')) { event.preventDefault(); return; }
+    const together = event.target.closest('[data-together-add]');
+    if (together) { addBuyTogether(together.closest('[data-buy-together]')); return; }
     const review = event.target.closest('[data-review-purchase]');
     if (review) { reviewPurchase(review.closest('[data-mobile-purchase-bar]')); return; }
     const editSearch = event.target.closest('[data-edit-search]');
@@ -718,6 +785,17 @@
     if (form.matches('[data-catalog-filters]')) { event.preventDefault(); loadCatalog(catalogFormURL(form)); return; }
     if (form.matches('[data-search-form]')) { const root = form.closest('[data-predictive-search]'); if (root) closePredictive(root); }
     if (form.matches('[data-product-form]') && event.submitter?.name === 'add') {
+      const mobileBar = event.submitter.closest?.('[data-mobile-purchase-bar]');
+      const together = mobileBar && $('[data-buy-together]', form.closest('[data-product-root]'));
+      if (together && mobileBar.dataset.togetherMode === 'ready') {
+        event.preventDefault(); addBuyTogether(together); return;
+      }
+      if (together && mobileBar.dataset.togetherMode === 'incomplete') {
+        event.preventDefault();
+        const missing = $$('[data-together-item]', together).map(row => $('[data-together-check]', row).checked && $('[data-together-option]', row)).find(option => option && !option.value);
+        if (missing) { missing.scrollIntoView({block:'center'}); missing.focus({preventScroll:true}); }
+        return;
+      }
       if (form.hasAttribute('aria-busy') || form.closest('[data-product-root]')?.hasAttribute('aria-busy')) { event.preventDefault(); return; }
       event.preventDefault(); const button = event.submitter, body = new FormData(form);
       body.append('sections', cartSections().join(',')); body.append('sections_url', location.pathname);
@@ -735,6 +813,7 @@
   });
   document.addEventListener('change', event => {
     const input = event.target;
+    if (input.matches('[data-together-check], [data-together-option]')) { updateBuyTogether(input.closest('[data-buy-together]')); return; }
     if (input.matches('[data-catalog-filters] input, [data-catalog-filters] select')) {
       const form = input.closest('form'), url = catalogFormURL(form);
       if (input.matches('[data-activity-collection]')) { const selected = new URL(input.value, location.origin); selected.search = url.search; loadCatalog(selected); }
@@ -750,7 +829,7 @@
     if (input.matches('[data-recipient-toggle]')) initRecipients(input.closest('form'));
     if (input.matches('[data-product-root] select[name="selling_plan"]')) changeVariant(input, input.value);
   });
-  document.addEventListener('shopify:section:load', event => { initRecipients(event.target); initRecommendations(event.target); initSearchRecovery(event.target); initPurchaseBar(); renderComparison(); });
+  document.addEventListener('shopify:section:load', event => { $$('[data-buy-together]', event.target).forEach(updateBuyTogether); initRecipients(event.target); initRecommendations(event.target); initSearchRecovery(event.target); initPurchaseBar(); renderComparison(); });
   document.addEventListener('shopify:section:unload', event => { $$('dialog[open]', event.target).forEach(dialog => dialog.close()); if ($('[data-mobile-purchase-bar]', event.target)) purchaseCleanup?.(); });
   document.addEventListener('shopify:block:select', event => { const dialog = event.target.closest('dialog'); if (dialog && !dialog.open) dialog.showModal(); });
   matchMedia('(min-width: 761px)').addEventListener('change', event => { if (event.matches) closeDialog($('#NavigationDrawer')); });
@@ -768,7 +847,7 @@
     if (event.target.closest('[data-product-root]')) event.target.scrollIntoView({block:'center', behavior:'instant'});
   }, true);
   // Browsers restore checkbox values after deferred scripts when returning through history.
-  window.addEventListener('pageshow', () => { initRecipients(); initPurchaseBar(); });
+  window.addEventListener('pageshow', () => { $$('[data-buy-together]').forEach(updateBuyTogether); initRecipients(); initPurchaseBar(); });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') { quickRequest?.abort(); pageRequest?.abort(); }
     if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.closest('input,textarea,select,[contenteditable=true]')) {
@@ -801,5 +880,6 @@
   }, true);
   addEventListener('popstate', () => { if ($('[data-catalog-content]')) loadCatalog(location.href, false); });
 
+  $$('[data-buy-together]').forEach(updateBuyTogether);
   initRecipients(); initRecommendations(); initSearchRecovery(); initPurchaseBar(); renderComparison();
 })();

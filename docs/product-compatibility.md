@@ -15,6 +15,7 @@ Open the [Dual-Voltage Workshop Inflator demo at 12 V](https://siftwell-theme.my
 1. Select **12 V**. This variant inherits the product profile directly below the variant picker: a 12 V DC supply and matching DC accessory connection are required, and a 24 V supply is excluded. The notes explain that voltage alone does not establish vehicle fit.
 2. Switch to **24 V**. Its intentionally empty variant profile replaces the product profile. **Compatibility not confirmed** appears directly under the option picker, and the 12 V requirements, exclusion and reference disappear.
 3. Open the [demo in the catalog](https://siftwell-theme.myshopify.com/collections/all?sort_by=created-descending), then select its image to open quick view. Switch between 12 V and 24 V there too. The compatibility guidance follows the selected version ahead of long descriptions in both quick view and the product page.
+4. Scroll to **Buy together** on the product page. Extras without a populated compatibility profile display **Compatibility not confirmed** beside the option and stay unchecked by default; checking an extra on `12 V` syncs the mobile purchase bar to the combined setup, and switching to `24 V` replaces the suggested extras and resets the selection. See [Buy together](buy-together.md).
 
 The empty 24 V profile demonstrates an honest unknown state. It does not establish that the product is compatible or incompatible with a particular vehicle or setup.
 

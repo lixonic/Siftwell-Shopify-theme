@@ -1,0 +1,112 @@
+{% doc %}
+  Merchant-curated extras. The selected variant replaces the complete product list.
+  Each selection is a separate Shopify cart line; no compatibility is inferred.
+  @param {product} product - Main product being viewed.
+  @param {section} section - Section rendering this block.
+{% enddoc %}
+{% liquid
+ assign main_variant = product.selected_or_first_available_variant
+ assign shared = product.metafields.siftwell.buy_together
+ assign override = main_variant.metafields.siftwell.buy_together
+ assign compat_namespace = settings.compatibility_namespace | default: 'siftwell' | strip
+ assign compat_key = settings.compatibility_key | default: 'compatibility' | strip
+ assign extras = nil
+ if shared.type == 'list.product_reference'
+  assign extras = shared.value
+ endif
+ if override.type != blank
+  assign extras = nil
+  if override.type == 'list.product_reference'
+   assign extras = override.value
+  endif
+ endif
+ assign eligible = false
+ if main_variant.available and main_variant.quantity_rule.min <= 1 and main_variant.quantity_rule.increment == 1 and product.selling_plan_groups == blank and product.gift_card? == false
+  assign eligible = true
+ endif
+%}
+{% capture cards %}
+ {% if eligible %}
+  {% assign seen = '|' %}
+  {% assign count = 0 %}
+  {% for extra in extras %}
+   {% assign marker = extra.id | append: '|' | prepend: '|' %}
+   {% if extra == blank or extra.id == product.id or extra.url == blank or extra.gift_card? or extra.selling_plan_groups != blank or seen contains marker %}{% continue %}{% endif %}
+   {% capture options %}
+    {% for option in extra.variants %}
+     {% if option.available and option.quantity_rule.min <= 1 and option.quantity_rule.increment == 1 and option.requires_selling_plan == false %}
+      <option value="{{ option.id }}" data-price="{{ option.price }}">{% unless extra.has_only_default_variant %}{{ option.title | escape }} — {% endunless %}{{ option.price | money }}</option>
+     {% endif %}
+    {% endfor %}
+   {% endcapture %}
+   {% assign options = options | strip %}
+   {% if options == blank %}{% continue %}{% endif %}
+   {% liquid
+    assign extra_has_compat = false
+    assign extra_compat = extra.metafields[compat_namespace][compat_key]
+    if extra_compat.type == 'metaobject_reference' and extra_compat.value != blank
+     assign extra_profile = extra_compat.value
+     if extra_profile.requirements.type == 'list.single_line_text_field'
+      for req in extra_profile.requirements.value limit: 10
+       assign req_text = req | strip
+       if req_text != blank
+        assign extra_has_compat = true
+        break
+       endif
+      endfor
+     endif
+     if extra_has_compat == false and extra_profile.exclusions.type == 'list.single_line_text_field'
+      for exc in extra_profile.exclusions.value limit: 10
+       assign exc_text = exc | strip
+       if exc_text != blank
+        assign extra_has_compat = true
+        break
+       endif
+      endfor
+     endif
+     if extra_has_compat == false
+      if extra_profile.application_notes.type == 'multi_line_text_field' or extra_profile.application_notes.type == 'single_line_text_field'
+       assign extra_notes = extra_profile.application_notes.value | strip
+       if extra_notes != blank
+        assign extra_has_compat = true
+       endif
+      endif
+     endif
+    endif
+   %}
+   {% assign seen = seen | append: extra.id | append: '|' %}
+   {% assign count = count | plus: 1 %}
+   <div class="buy-together__item" data-together-item>
+    {% if extra.featured_image %}{{ extra.featured_image | image_url: width: 160 | image_tag: loading: 'lazy', widths: '80, 160', sizes: '80px', class: 'buy-together__image' }}{% endif %}
+    <div><a href="{{ extra.url }}">{{ extra.title | escape }}</a>
+     {% unless extra_has_compat %}<p class="small-text buy-together__compatibility" data-together-compatibility-unknown>{{ 'products.compatibility.unknown' | t }}</p>{% endunless %}
+     <div class="buy-together__controls">
+      <label><input type="checkbox" data-together-check> {{ 'products.buy_together.include' | t }}</label>
+      <label class="sr-only" for="Together-{{ section.id }}-{{ extra.id }}">{{ 'products.buy_together.choose_for' | t: title: extra.title | escape }}</label>
+      <select id="Together-{{ section.id }}-{{ extra.id }}" data-together-option>
+       {% unless extra.has_only_default_variant %}<option value="">{{ 'products.buy_together.choose' | t }}</option>{% endunless %}
+       {{ options }}
+      </select>
+     </div>
+    </div>
+   </div>
+   {% if count >= 3 %}{% break %}{% endif %}
+  {% endfor %}
+ {% endif %}
+{% endcapture %}
+{% assign cards = cards | strip %}
+{% if cards != blank %}
+ <div class="buy-together" data-buy-together data-main-id="{{ main_variant.id }}" data-main-price="{{ main_variant.price }}" data-currency="{{ cart.currency.iso_code | escape }}">
+  <h2>{{ 'products.buy_together.heading' | t }}</h2>
+  <p>{{ 'products.buy_together.intro' | t }}</p>
+  <p>{{ 'products.buy_together.main' | t }}: <strong>{{ product.title | escape }}{% unless product.has_only_default_variant %} — {{ main_variant.title | escape }}{% endunless %}</strong> · {{ main_variant.price | money }}</p>
+  {{ cards }}
+  <div class="buy-together__controls">
+   <p data-together-total aria-live="polite"></p>
+   <p class="small-text">{{ 'products.buy_together.quantity' | t }}</p>
+   <p data-together-error role="alert" hidden></p>
+   <button type="button" class="primary-button" data-together-add disabled>{{ 'products.buy_together.add' | t }}</button>
+  </div>
+  <noscript><p>{{ 'products.buy_together.no_js' | t }}</p></noscript>
+ </div>
+{% endif %}

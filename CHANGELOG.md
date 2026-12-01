@@ -2,6 +2,8 @@
 
 ## 0.8.0-beta.1 — in preparation
 
+- Add a merchant-curated Buy together product block with selected-variant overrides, inline unconfirmed-compatibility notes beside extras without a populated compatibility profile, sticky mobile purchase bar syncing (combined total, extra count, incomplete-option guidance and variant-switch reset) and native cart items.
+
 - Add an optional mobile purchase bar that reuses the native product form, in-bag variant editing with guarded cart replacement and undo removal, and empty-search recovery with native links and Shopify predictive suggestions. Preserve quantity, properties and eligible selling plans; stop for manual review when a cart change cannot be verified. No new merchant product fields are required. Add automated failure-path and Liquid tests, document setup and limits, and refresh the installable ZIP.
 
 - Add server-rendered JSON-LD properties for the selected variant's displayed specifications and compatibility guidance. Reuse the visible resolvers, preserve suppression and unknown states, and extend the existing native Product identity without replacing Shopify's product group or offers. Refresh the extension with the product section when variants change; removed or disabled blocks do not expose hidden facts.
