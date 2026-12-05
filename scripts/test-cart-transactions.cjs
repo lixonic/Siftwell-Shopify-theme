@@ -84,11 +84,22 @@ async function run() {
   test = mock([original, {...original, key:'discount-sibling'}]);
   await assert.rejects(engine.replace(test.api, original, 2), {code:'changed'});
   assert.equal(test.calls.length, 0, 'Ambiguous discount splits never mutate');
-  for (const extra of [{gift_card:true}, {requires_components:true}, {item_components:[{}]}, {parent_relationship:{parent_key:'x'}}]) {
+  for (const extra of [{gift_card:true}, {has_components:true}, {requires_components:true}, {item_components:[{}]}, {parent_relationship:{parent_key:'x'}}, {instructions:{can_remove:false}}]) {
     const unsupported = {...original, ...extra}; test = mock([unsupported]);
     await assert.rejects(engine.replace(test.api, unsupported, 2), {code:'changed'});
     assert.equal(test.calls.length, 0);
   }
+  const nestedChild = line(4, 1, {parent_relationship:{parent_key:original.key}});
+  test = mock([original, nestedChild, unrelated]);
+  assert.equal(engine.eligible(original, test.cart()), false, 'Parent line with nested child is ineligible');
+  assert.equal(engine.eligible(nestedChild, test.cart()), false, 'Nested child line is ineligible');
+  assert.equal(engine.eligible(unrelated, test.cart()), true, 'Unrelated line remains eligible alongside nested lines');
+  await assert.rejects(engine.replace(test.api, original, 2), {code:'changed'});
+  assert.equal(test.calls.length, 0, 'Replacing a parent line with nested children never mutates');
+  const targetChild = line(5, 1, {parent_relationship:{parent_key:target.key}});
+  test = mock([original, target, targetChild]);
+  await assert.rejects(engine.replace(test.api, original, 2), {code:'changed'});
+  assert.equal(test.calls.length, 0, 'Merging into a target parent with nested children never mutates');
   test = mock([original]); await engine.replace(test.api, original, 1); assert.equal(test.calls.length, 0);
   assert.equal(engine.identity(line(4, 1, {properties:{b:'2', a:'1'}})), engine.identity(line(4, 1, {properties:{a:'1', b:'2'}})));
   assert.notEqual(engine.identity(original), engine.identity({...original, properties:{}}));

@@ -35,7 +35,15 @@ assert.ok(html.includes('data-save-cart-variant disabled') && !html.includes('<f
 const item = {key:'key', product, variant, properties:[], quantity:1, original_price:12000, final_price:12000};
 const cartMarkup = extra => render('snippets/cart-content.liquid', {cart:{items:[{...item,...extra}], item_count:1, total_price:12000}, section:{id:'cart'}});
 assert.ok(cartMarkup({}).includes('data-edit-cart-item'), 'Ordinary variants can be edited');
-for (const extra of [{product:{...product,'gift_card?':true}}, {product:{...product,has_only_default_variant:true}}, {item_components:[{}]}, {parent_relationship:{parent:'key'}}]) assert.ok(!cartMarkup(extra).includes('data-edit-cart-item'));
+for (const extra of [{product:{...product,'gift_card?':true}}, {product:{...product,has_only_default_variant:true}}, {item_components:[{}]}, {parent_relationship:{parent:{key:'key'}}}, {instructions:{can_remove:false}}]) assert.ok(!cartMarkup(extra).includes('data-edit-cart-item'));
+const nestedCart = render('snippets/cart-content.liquid', {cart:{items:[
+  {...item, key:'parent-key', url:'/fr/products/parent'},
+  {...item, key:'child-key', url:'/fr/products/child', parent_relationship:{parent:{key:'parent-key'}}},
+  {...item, key:'other-key', url:'/fr/products/other'}
+], item_count:3, total_price:36000}, section:{id:'cart'}});
+assert.ok(!nestedCart.includes('href="/fr/products/parent" data-edit-cart-item'), 'Parent of nested child hides Edit options');
+assert.ok(!nestedCart.includes('href="/fr/products/child" data-edit-cart-item'), 'Nested child hides Edit options');
+assert.ok(nestedCart.includes('href="/fr/products/other" data-edit-cart-item'), 'Unrelated multi-variant line keeps Edit options');
 assert.ok(render('snippets/cart-content.liquid', {cart:{'empty?':true}, section:{id:'cart'}}).includes('data-cart-undo'), 'Undo remains available after removing the final item');
 
 const search = {terms:'DC <plug> & "24"', types:['product'], filters:[]};

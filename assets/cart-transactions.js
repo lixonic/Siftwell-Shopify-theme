@@ -6,7 +6,8 @@
   const identity = item => JSON.stringify([String(item.variant_id || item.id), plan(item), properties(item)]);
   const matches = (cart, item) => cart.items.filter(line => identity(line) === identity(item));
   const quantity = (cart, item) => matches(cart, item).reduce((total, line) => total + line.quantity, 0);
-  const eligible = item => !item.gift_card && !item.requires_components && !item.item_components?.length && !item.parent_relationship;
+  const hasNestedChildren = (cart, item) => Boolean(item?.key && cart?.items?.some(line => line.parent_relationship?.parent_key === item.key));
+  const eligible = (item, cart) => Boolean(item) && !item.gift_card && !item.has_components && !item.requires_components && !item.item_components?.length && !item.parent_relationship && item.instructions?.can_remove !== false && !hasNestedChildren(cart, item);
   const payload = (item, variant = item.variant_id || item.id) => {
     const result = { id: variant, quantity: item.quantity, properties: { ...(item.properties || {}) } };
     if (plan(item)) result.selling_plan = plan(item);
@@ -26,10 +27,10 @@
   async function replace(api, original, variantId) {
     const before = await api.read();
     const source = before.items.find(item => item.key === original.key);
-    if (!source || identity(source) !== identity(original) || source.quantity !== original.quantity || !eligible(source) || matches(before, source).length !== 1) throw failure('changed');
+    if (!source || identity(source) !== identity(original) || source.quantity !== original.quantity || !eligible(source, before) || matches(before, source).length !== 1) throw failure('changed');
     if (String(variantId) === String(source.variant_id || source.id)) return before;
     const target = payload(source, variantId), oldTargetQuantity = quantity(before, target);
-    if (matches(before, target).length > 1 || matches(before, target).some(item => !eligible(item))) throw failure('changed');
+    if (matches(before, target).length > 1 || matches(before, target).some(item => !eligible(item, before))) throw failure('changed');
     const expected = oldTargetQuantity + source.quantity;
     const unchangedOthers = cart => totals(cart, [identity(source), identity(target)]) === totals(before, [identity(source), identity(target)]);
     const completed = cart => quantity(cart, source) === 0 && quantity(cart, target) === expected && unchangedOthers(cart);
@@ -42,7 +43,7 @@
       if (originalLines.length === 1 && originalLines[0].quantity === source.quantity && unchangedOthers(cart)) {
         const amount = quantity(cart, target);
         if (amount === oldTargetQuantity) throw failure('rejected', cause);
-        if (targets.length === 1 && eligible(targets[0]) && amount > oldTargetQuantity && amount <= expected) {
+        if (targets.length === 1 && eligible(targets[0], cart) && amount > oldTargetQuantity && amount <= expected) {
           try {
             await api.change(targets[0].key, oldTargetQuantity);
             const restored = await api.read();

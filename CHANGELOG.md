@@ -2,6 +2,8 @@
 
 ## 0.8.0-beta.1 — in preparation
 
+- Tighten native cart-safety guards for in-bag variant editing and undo removal: check Shopify's Ajax `has_components` flag alongside `item_components`, exclude parent lines that own nested child add-ons (`parent_relationship`), and exclude lines with `instructions.can_remove == false`. Document the native-flag boundary for app-discounted standalone lines.
+
 - Add a merchant-curated Buy together product block with selected-variant overrides, inline unconfirmed-compatibility notes beside extras without a populated compatibility profile, sticky mobile purchase bar syncing (combined total, extra count, incomplete-option guidance and variant-switch reset) and native cart items.
 
 - Add an optional mobile purchase bar that reuses the native product form, in-bag variant editing with guarded cart replacement and undo removal, and empty-search recovery with native links and Shopify predictive suggestions. Preserve quantity, properties and eligible selling plans; stop for manual review when a cart change cannot be verified. No new merchant product fields are required. Add automated failure-path and Liquid tests, document setup and limits, and refresh the installable ZIP.

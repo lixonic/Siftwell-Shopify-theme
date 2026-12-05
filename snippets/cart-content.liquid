@@ -10,7 +10,16 @@
  {% if item.image %}<a class="cart-item-image" href="{{ item.url }}">{{ item.image | image_url: width: 240 | image_tag: widths: '120, 240', sizes: '(min-width: 761px) 104px, 88px', loading: 'lazy', alt: item.product.title }}</a>{% else %}<div class="cart-item-image" aria-hidden="true">{{ 'product-1' | placeholder_svg_tag: 'placeholder-svg' }}</div>{% endif %}
  <div class="cart-row-info"><h3><a href="{{ item.url }}">{{ item.product.title | escape }}</a></h3>{% unless item.product.has_only_default_variant %}<p>{{ item.variant.title | escape }}</p>{% endunless %}
  {% if item.selling_plan_allocation %}<p>{{ item.selling_plan_allocation.selling_plan.name | escape }}</p>{% endif %}
- {% unless item.product.has_only_default_variant or item.product.gift_card? or item.item_components != blank or item.parent_relationship != blank %}
+ {% liquid
+  assign has_nested_children = false
+  for candidate in cart.items
+   if candidate.parent_relationship and candidate.parent_relationship.parent.key == item.key
+    assign has_nested_children = true
+    break
+   endif
+  endfor
+ %}
+ {% unless item.product.has_only_default_variant or item.product.gift_card? or item.item_components != blank or item.parent_relationship != blank or has_nested_children or item.instructions.can_remove == false %}
  <a class="text-link cart-edit-link" href="{{ item.url }}" data-edit-cart-item aria-expanded="false">{{ 'cart.edit_options' | t }}</a>
  {% endunless %}
  {% for property in item.properties %}

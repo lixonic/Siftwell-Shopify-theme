@@ -489,7 +489,7 @@
     link.setAttribute('aria-busy', 'true');
     try {
       const cart = await readCart(), item = cart.items.find(item => item.key === input.dataset.cartKey);
-      if (!item || !window.SiftwellCart.eligible(item) || window.SiftwellCart.matches(cart, item).length !== 1) throw new Error(config.cartChanged);
+      if (!item || !window.SiftwellCart.eligible(item, cart) || window.SiftwellCart.matches(cart, item).length !== 1) throw new Error(config.cartChanged);
       const plan = String(item.selling_plan_allocation?.selling_plan?.id || '');
       const url = new URL(link.href, location.origin); url.searchParams.set('section_id', 'cart-variant');
       if (plan) url.searchParams.set('selling_plan', plan);
@@ -542,7 +542,7 @@
       if (quantity === 0 && window.SiftwellCart) {
         const before = await readCart();
         removed = before.items.find(item => item.key === key);
-        if (removed && !window.SiftwellCart.eligible(removed)) removed = null;
+        if (removed && !window.SiftwellCart.eligible(removed, before)) removed = null;
       }
       let data = await requestJSON(config.cartChange, { id: key, quantity, sections: cartSections(), sections_url: location.pathname });
       if (quantity === 0) {

@@ -16,7 +16,7 @@ The bar stays hidden on desktop, without JavaScript and while a dialog is open. 
 
 Eligible multi-variant lines show **Edit options** in both the drawer and cart page. Choose another version, then **Save options**, or cancel to keep the original. Saving carries the current quantity, customization properties and eligible selling plan into the new line. Shopify determines current prices, discounts and stock. If the version cannot accept the quantity or plan, the editor asks the shopper to review those choices.
 
-Gift cards, bundles and linked child items are excluded. An ambiguous split cart line cannot be edited automatically. Combined listings cannot switch to a different product through this editor. Without JavaScript, Edit options opens the product page.
+Gift cards, native bundles, linked nested items (both parents with nested add-ons and child items), and non-removable lines are excluded. An ambiguous split cart line cannot be edited automatically. Combined listings cannot switch to a different product through this editor. App-managed bundle discounts applied to standalone lines without Shopify's native bundle or nested-line fields cannot be distinguished from ordinary automatic discounts by theme flags alone; test your bundle and discount apps before enabling. Without JavaScript, Edit options opens the product page.
 
 Replacement adds and verifies the new version before removing the original. Shopify does not make these requests atomic. A clearly reversible partial addition or rejected removal restores the earlier quantities. If another app or tab changes the cart, or the response cannot be verified, the shopper sees a request to review the refreshed bag. The theme does not guess or repeatedly resend an uncertain change.
 
